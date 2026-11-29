@@ -32,6 +32,15 @@ def _decode_jwt_payload(token: str | None) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def normalize_email(email: str) -> str:
+    """Return the canonical form of a PetSafe login email.
+
+    The PetSafe login treats the email as case sensitive, so surrounding
+    whitespace is stripped and the address is lowercased.
+    """
+    return email.strip().lower()
+
+
 def build_account_unique_id(email: str, id_token: str | None) -> str:
     """Build a stable config-entry unique ID for a PetSafe account."""
     claims = _decode_jwt_payload(id_token)
@@ -39,7 +48,7 @@ def build_account_unique_id(email: str, id_token: str | None) -> str:
     if isinstance(subject, str) and subject:
         return f"account_{subject}"
 
-    normalized_email = email.strip().lower()
+    normalized_email = normalize_email(email)
     email_hash = hashlib.sha256(normalized_email.encode("utf-8")).hexdigest()
     return f"email_{email_hash}"
 
