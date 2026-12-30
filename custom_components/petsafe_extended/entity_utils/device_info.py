@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, cast
 
+from custom_components.petsafe_extended.api import get_device_name
 from custom_components.petsafe_extended.const import DOMAIN, FEEDER_MODEL_GEN1, MANUFACTURER
 from homeassistant.helpers.device_registry import DeviceInfo
 
@@ -19,7 +20,7 @@ def create_device_info_from_device(device: Any, *, default_model: str | None = N
     return DeviceInfo(
         identifiers={(DOMAIN, api_name)},
         manufacturer=MANUFACTURER,
-        name=getattr(device, "friendly_name", None) or _get_string(data, "friendlyName") or api_name,
+        name=get_device_name(device),
         model=model,
         sw_version=getattr(device, "firmware", None),
     )

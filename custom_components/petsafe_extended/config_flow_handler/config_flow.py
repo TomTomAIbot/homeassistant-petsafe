@@ -9,14 +9,14 @@ from typing import Any
 from botocore.exceptions import ParamValidationError
 import voluptuous as vol
 
-from custom_components.petsafe_extended.api import async_create_auth_client, async_import_petsafe
+from custom_components.petsafe_extended.api import async_create_auth_client, async_import_petsafe, get_device_name
 from custom_components.petsafe_extended.const import (
     CONF_ENABLE_SMARTDOOR_SCHEDULES,
     CONF_REFRESH_TOKEN,
     DEFAULT_ENABLE_SMARTDOOR_SCHEDULES,
     DOMAIN,
 )
-from custom_components.petsafe_extended.utils.auth import build_account_unique_id
+from custom_components.petsafe_extended.utils.auth import build_account_unique_id, normalize_email
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, ConfigFlowResult
 from homeassistant.const import CONF_ACCESS_TOKEN, CONF_BASE, CONF_CODE, CONF_EMAIL, CONF_TOKEN
@@ -154,9 +154,10 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors[CONF_BASE] = "cannot_connect"
             return self.async_show_form(step_id="user", data_schema=STEP_USER_DATA_SCHEMA, errors=errors)
 
+        email = normalize_email(user_input[CONF_EMAIL])
         try:
-            await self._async_request_email_code(petsafe, user_input[CONF_EMAIL])
-            self.data = {CONF_EMAIL: user_input[CONF_EMAIL]}
+            await self._async_request_email_code(petsafe, email)
+            self.data = {CONF_EMAIL: email}
             return await self.async_step_code()
         except petsafe.client.InvalidUserException:
             errors[CONF_EMAIL] = "invalid_user"
@@ -223,9 +224,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._access_token = self._client.access_token
         self._refresh_token = self._client.refresh_token
 
-        self._feeders = {device.api_name: device.friendly_name for device in await self._client.get_feeders()}
-        self._litterboxes = {device.api_name: device.friendly_name for device in await self._client.get_litterboxes()}
-        self._smartdoors = {device.api_name: device.friendly_name for device in await self._client.get_smartdoors()}
+        self._feeders = {device.api_name: get_device_name(device) for device in await self._client.get_feeders()}
+        self._litterboxes = {
+            device.api_name: get_device_name(device) for device in await self._client.get_litterboxes()
+        }
+        self._smartdoors = {device.api_name: get_device_name(device) for device in await self._client.get_smartdoors()}
 
 
 class PetSafeExtendedOptionsFlow(config_entries.OptionsFlow):
