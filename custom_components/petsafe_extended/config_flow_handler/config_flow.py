@@ -9,7 +9,7 @@ from typing import Any
 from botocore.exceptions import ParamValidationError
 import voluptuous as vol
 
-from custom_components.petsafe_extended.api import async_create_auth_client, async_import_petsafe
+from custom_components.petsafe_extended.api import async_create_auth_client, async_import_petsafe, get_device_name
 from custom_components.petsafe_extended.const import (
     CONF_ENABLE_SMARTDOOR_SCHEDULES,
     CONF_REFRESH_TOKEN,
@@ -224,9 +224,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._access_token = self._client.access_token
         self._refresh_token = self._client.refresh_token
 
-        self._feeders = {device.api_name: device.friendly_name for device in await self._client.get_feeders()}
-        self._litterboxes = {device.api_name: device.friendly_name for device in await self._client.get_litterboxes()}
-        self._smartdoors = {device.api_name: device.friendly_name for device in await self._client.get_smartdoors()}
+        self._feeders = {device.api_name: get_device_name(device) for device in await self._client.get_feeders()}
+        self._litterboxes = {
+            device.api_name: get_device_name(device) for device in await self._client.get_litterboxes()
+        }
+        self._smartdoors = {device.api_name: get_device_name(device) for device in await self._client.get_smartdoors()}
 
 
 class PetSafeExtendedOptionsFlow(config_entries.OptionsFlow):
