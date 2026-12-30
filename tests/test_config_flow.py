@@ -139,6 +139,34 @@ async def test_user_flow_creates_entry_with_account_unique_id(hass) -> None:
 
 
 @pytest.mark.asyncio
+async def test_user_flow_normalizes_email(hass) -> None:
+    """Mixed-case or padded email input should be normalized before login and storage."""
+    id_token = _encode_id_token("account-subject")
+    petsafe_module = _build_petsafe_module(id_token=id_token)
+
+    with patch(
+        "custom_components.petsafe_extended.config_flow_handler.config_flow.async_import_petsafe",
+        AsyncMock(return_value=petsafe_module),
+    ):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_EMAIL: "  Person@Example.COM "}
+        )
+        assert result["step_id"] == "code"
+        assert petsafe_module.PetSafeClient.instances[-1].email == "person@example.com"
+
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_CODE: "123456"})
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"feeders": [], "litterboxes": [], "smartdoors": []},
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "person@example.com"
+    assert result["result"].data[CONF_EMAIL] == "person@example.com"
+
+
+@pytest.mark.asyncio
 async def test_user_flow_aborts_when_account_is_already_configured(hass) -> None:
     """A duplicate account should abort during the code exchange step."""
     email = "person@example.com"
